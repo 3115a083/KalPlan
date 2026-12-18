@@ -120,7 +120,7 @@ class Panel:AppWidgetProvider() {
         onUpdate(ctx,m,intArrayOf(id))
     }
     companion object {
-        fun refresh(ctx:Context,b:Book) {
+        internal fun refresh(ctx:Context,b:Book) {
             val m=AppWidgetManager.getInstance(ctx)
             for(id in m.getAppWidgetIds(ComponentName(ctx,Panel::class.java))) {
                 val view=RemoteViews(ctx.packageName,R.layout.panel)

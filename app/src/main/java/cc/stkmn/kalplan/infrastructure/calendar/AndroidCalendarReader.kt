@@ -12,7 +12,8 @@ import kotlinx.coroutines.withContext
 import java.time.Instant
 
 class AndroidCalendarReader(
-    private val context: Context
+    private val context: Context,
+    private val fields: Set<String> = emptySet()
 ) : CalendarReader {
 
     override suspend fun calendars(): List<CalendarRef> = withContext(Dispatchers.IO) {
@@ -70,10 +71,11 @@ class AndroidCalendarReader(
             CalendarContract.Instances.AVAILABILITY
         )
 
+        val columns=projection + fields.toTypedArray()
         buildList {
             context.contentResolver.query(
                 uri,
-                projection,
+                columns,
                 CalendarContract.Instances.CALENDAR_ID + " IN (" + numericIds.joinToString(",") { "?" } + ")",
                 numericIds.map { it.toString() }.toTypedArray(),
                 CalendarContract.Instances.BEGIN + " ASC"
@@ -88,9 +90,9 @@ class AndroidCalendarReader(
                             calendarId = calendarId.toString(),
                             start = Instant.ofEpochMilli(cursor.getLong(2)),
                             end = Instant.ofEpochMilli(cursor.getLong(3)),
-                            title = null,
-                            location = null,
-                            description = null,
+                            title = cursor.getColumnIndex(CalendarContract.Instances.TITLE).takeIf { it>=0 }?.let { cursor.getString(it) },
+                            location = cursor.getColumnIndex(CalendarContract.Instances.EVENT_LOCATION).takeIf { it>=0 }?.let { cursor.getString(it) },
+                            description = cursor.getColumnIndex(CalendarContract.Instances.DESCRIPTION).takeIf { it>=0 }?.let { cursor.getString(it) },
                             allDay = cursor.getInt(4) != 0,
                             busyStatus = cursor.getInt(5).toBusyStatus()
                         )

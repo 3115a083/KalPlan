@@ -11,10 +11,15 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         val dispatcher = androidx.lifecycle.ViewModelProvider(this)[cc.stkmn.kalplan.ui.Dispatcher::class.java]
+        if(savedInstanceState==null) dispatcher.focusIntent(intent)
         setContent {
             KalPlanTheme(choice = dispatcher.theme) {
                 KalPlanApp(dispatcher)
             }
         }
+    }
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        androidx.lifecycle.ViewModelProvider(this)[cc.stkmn.kalplan.ui.Dispatcher::class.java].focusIntent(intent)
     }
 }
