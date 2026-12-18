@@ -115,6 +115,8 @@ import java.util.Locale
                         listOf(T("Ignorieren|Ignore"),T("Relevant|Relevant"),T("Alle|All")).forEachIndexed { i,name ->
                             Flag(name,s.attachment==i){ s=s.copy(attachment=i) }
                         }
+                        NumberField(T("Relevante Anhänge bis KiB|Relevant attachments up to KiB"),s.maxSize){s=s.copy(maxSize=it.toInt())}
+                        Text(T("Extern öffnen für PDF, Text, JPEG und PNG bis 8 MiB. Temporäre Kopie im privaten Cache.|External viewing for PDF, text, JPEG and PNG up to 8 MiB. Temporary copy in private cache."))
                         Field(T("Dateiname oder MIME enthält|Filename or MIME contains"),s.filter){s=s.copy(filter=it)}
                         Text(T("Letzter Abruf|Last sync")+" · "+if(vm.book.last==0L) "–" else fmt.format(Instant.ofEpochMilli(vm.book.last))+" · "+T("Fehler|Errors")+" "+vm.book.errors)
                     }
@@ -138,6 +140,7 @@ import java.util.Locale
                         NumberField(T("Pauschale €|Flat fee €"),s.flat,true){s=s.copy(flat=it)}
                     }
                     4 -> {
+                        Field(T("Offline-Orte je Zeile PLZ oder Ort;Breite,Länge|Offline places per line postcode or city;latitude,longitude"),s.places,lines=3){s=s.copy(places=it)}
                         Field(T("Standardort|Home base"),s.home){s=s.copy(home=it)}
                         NumberField(T("Vorheriger Termin bis min|Previous appointment within min"),s.threshold){s=s.copy(threshold=it.toInt())}
                         NumberField(T("Zeitpuffer min|Buffer min"),s.buffer){s=s.copy(buffer=it.toInt())}

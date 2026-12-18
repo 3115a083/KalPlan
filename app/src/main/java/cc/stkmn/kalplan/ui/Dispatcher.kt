@@ -73,6 +73,9 @@ internal class Dispatcher(app: Application) : AndroidViewModel(app) {
                 }
             } catch(e:CancellationException){ throw e } catch(_:Exception){ failed=true }
         }
+        viewModelScope.launch(Dispatchers.IO) {
+            java.io.File(ctx.cacheDir,"opened").listFiles()?.filter { System.currentTimeMillis()-it.lastModified()>600000 }?.forEach { it.delete() }
+        }
         if(ctx.checkSelfPermission(android.Manifest.permission.READ_CALENDAR)==0) listCalendars()
     }
     fun focusIntent(intent:Intent) {
@@ -96,6 +99,7 @@ internal class Dispatcher(app: Application) : AndroidViewModel(app) {
         require(s.minutes in 1..1440 && s.step in 1..1440 && (s.interval==0 || s.interval in 5..1440))
         require(s.days.matches(Regex("[1-7]{1,7}")) && s.limit in 0..50 && s.retention in 1..365 && s.buffer in 0..720 && s.threshold in 0..1440)
         if(s.pause.isNotBlank()) LocalDate.parse(s.pause)
+        require(s.maxSize in 1..8192)
         if(debug) require(s.simulation || s.test.isNotBlank())
         if(s.test.isNotBlank()) address(s.test)
         require(listOf(s.rate,s.travelRate,s.flat,s.kmRate).all { it.isFinite() && it>=0 })
@@ -159,7 +163,7 @@ internal class Dispatcher(app: Application) : AndroidViewModel(app) {
     fun ghosts(except:String):List<CalendarEventRef> = reviews.mapNotNull { r ->
         val l=r.letter
         if(l.id==except || l.reserved.isBlank()) return@mapNotNull null
-        val c=r.result.candidates.getOrNull(l.choice)?:return@mapNotNull null
+        val c=r.result.candidates.getOrNull(if(l.lockedStart!=null) 0 else l.choice)?:return@mapNotNull null
         CalendarEventRef(l.id,"local",c.start?:return@mapNotNull null,c.end?:return@mapNotNull null,
             "[Reserviert]",null,null,false,CalendarBusyStatus.BUSY)
     }
@@ -190,7 +194,7 @@ internal class Dispatcher(app: Application) : AndroidViewModel(app) {
             require(b.settings==s)
             b.modify(l.id){ old ->
                 require(old.state.isEmpty() && old.body==l.body)
-                l.copy(state="pending")
+                l.copy(state="pending",lockedStart=c?.start?.toEpochMilli(),lockedEnd=c?.end?.toEpochMilli())
             }
         }
         if(!s.simulation) {
@@ -214,6 +218,37 @@ internal class Dispatcher(app: Application) : AndroidViewModel(app) {
         Vault.edit(ctx){ b -> b.modify(l.id){ it.copy(reserved=id) } }
         checked=null
     }
+    fun openAttachment(l:Letter,index:Int)=execute {
+        val (type,bytes)=withContext(Dispatchers.IO) {
+            if(l.account.isNotBlank()) {
+                book.accounts.single { it.id==l.account }.reader(ctx).attachment(MailFolderRef(l.account,l.folder),l.id,index)
+            } else {
+                val raw=requireNotNull(ctx.contentResolver.openInputStream(Uri.parse(l.uri))).use {
+                    val bytes=ByteArray(2097153)
+                    val input=java.io.DataInputStream(it)
+                    var size=0
+                    while(size<bytes.size){
+                        val n=input.read(bytes,size,bytes.size-size)
+                        if(n<=0) break
+                        size+=n
+                    }
+                    require(size in 1 until bytes.size)
+                    bytes.inputStream(0,size)
+                }
+                MimeTextExtractor().attachment(MimeMessage(Session.getInstance(Properties()),raw),index)
+            }
+        }
+        val uri=withContext(Dispatchers.IO){
+            val dir=java.io.File(ctx.cacheDir,"opened")
+            dir.mkdirs()
+            dir.listFiles()?.forEach { it.delete() }
+            val file=java.io.File.createTempFile("attachment","."+type.substringAfter('/'),dir)
+            file.writeBytes(bytes)
+            androidx.core.content.FileProvider.getUriForFile(ctx,ctx.packageName+".preview",file)
+        }
+        ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri,type)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
     fun importFile(uri: Uri) = execute {
         require(uri.scheme == "content")
         val message = withContext(Dispatchers.IO) {
@@ -236,7 +271,10 @@ internal class Dispatcher(app: Application) : AndroidViewModel(app) {
         }
         val l=withContext(Dispatchers.Default){ message.letter() }
         editor=l.input()
-        original=l
+        original=if(l.files.isEmpty()) l else {
+            runCatching { ctx.contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            l.copy(uri=uri.toString())
+        }
     }
 
 }

@@ -27,7 +27,7 @@ import cc.stkmn.kalplan.extraction.*
 @Serializable internal data class Letter(
     val id:String=UUID.randomUUID().toString(), val account:String="", val folder:String="",
     val sender:String="", val subject:String="", val body:String="", val received:Long=System.currentTimeMillis(),
-    val messageId:String="", val draft:String="", val state:String="", val choice:Int=0,
+    val uri:String="", val lockedStart:Long?=null, val lockedEnd:Long?=null, val messageId:String="", val draft:String="", val state:String="", val choice:Int=0,
     val files:List<String> = emptyList(), val reserved:String="", val decision:String=""
 ) {
     fun input()=ExtractionInput(sender,subject,body,Instant.ofEpochMilli(received))
@@ -39,7 +39,7 @@ import cc.stkmn.kalplan.extraction.*
     val step:Int=15, val travelRate:Double=0.0, val flat:Double=0.0, val kmRate:Double=0.0,
     val interval:Int=0, val days:String="1234567", val pause:String="", val notifications:Boolean=false,
     val home:String="", val limit:Int=5, val threshold:Int=120, val attachment:Int=1,
-    val filter:String="", val retention:Int=30, val description:String="", val buffer:Int=0,
+    val maxSize:Int=8192, val places:String="", val filter:String="", val retention:Int=30, val description:String="", val buffer:Int=0,
     val visibility:Map<String,Privacy> = emptyMap(), val selected:Set<String> = emptySet(),
     val target:String="", val accent:String="", val localRules:List<ExtractorRule> = emptyList()
 )

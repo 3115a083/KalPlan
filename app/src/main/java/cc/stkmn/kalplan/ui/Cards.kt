@@ -88,7 +88,12 @@ internal fun template(raw:String,l:Letter,c:AppointmentCandidate?)=Regex("""\{(s
                 Text(r.reason)
                 r.result.fields.values.forEach { Text(it.key+" · "+it.value+" · "+(it.evidence.confidence*100).toInt()+"%") }
                 androidx.compose.foundation.text.selection.SelectionContainer {Text(l.body)}
-                if(s.attachment!=0) l.files.filter { s.attachment==2 || (!it.endsWith("true") && !it.contains("logo",true) && it.contains(s.filter,true)) }.forEach {Text(it)}
+                if(s.attachment!=0) l.files.forEachIndexed { index,info ->
+                    val bytes=info.split(" · ").dropLast(1).lastOrNull()?.toLongOrNull()?:0
+                    if(s.attachment==2 || (!info.endsWith("true") && !info.contains("logo",true) && info.contains(s.filter,true) && bytes<=s.maxSize*1024L)) {
+                        TextButton({ vm.openAttachment(l,index) },enabled=!vm.busy){Text(T("Extern öffnen · |Open externally · ")+info)}
+                    }
+                }
                 if(l.state.isEmpty()){
                     ProfileEditor(vm,r)
                     TextButton(edit,enabled=!vm.busy && vm.editor.body.isBlank()){Text(T("Mail korrigieren|Correct email"))}
@@ -98,7 +103,7 @@ internal fun template(raw:String,l:Letter,c:AppointmentCandidate?)=Regex("""\{(s
                 } else {
                     Text(l.draft)
                     if(l.state in listOf("done","simulated","test") && l.reserved!="pending")
-                        TextButton({vm.change(l.id){it.copy(state="",reserved="")}}){Text(T("Wieder öffnen|Reopen"))}
+                        TextButton({vm.change(l.id){it.copy(state="",reserved="",lockedStart=null,lockedEnd=null)}}){Text(T("Wieder öffnen|Reopen"))}
                     if(l.decision=="yes" && l.state in setOf("sent","test","simulated")) Hold(vm,r)
                 }
                 if(vm.failed) Text(T("Aktion fehlgeschlagen. Konflikte, Berechtigung und Verbindung prüfen.|Action failed. Check conflicts, permissions and connection."),color=MaterialTheme.colorScheme.error)
@@ -152,7 +157,7 @@ internal fun template(raw:String,l:Letter,c:AppointmentCandidate?)=Regex("""\{(s
     Text(T("Offline mit Koordinaten wie 52.52,13.40. Online sendet Adressen an den Geräte-Geocoder und Koordinaten an OSRM. © OpenStreetMap-Mitwirkende.|Offline with coordinates like 52.52,13.40. Online sends addresses to device geocoder and coordinates to OSRM. © OpenStreetMap contributors."))
     fun compute(online:Boolean)=vm.execute {
         vm.routeResult=null
-        val prev=if(online && origin.isBlank() && c?.start!=null && s.selected.isNotEmpty())
+        val prev=if(origin.isBlank() && c?.start!=null && s.selected.isNotEmpty())
             agenda(vm.ctx,s,c,true).filter { it.end<=c.start && it.end>=c.start.minusSeconds(s.threshold*60L) }.maxByOrNull { it.end }?.location else null
         vm.routeResult=route(vm.ctx,origin.ifBlank { prev?:s.home },dest,online)
         vm.routeId=r.letter.id
@@ -161,7 +166,7 @@ internal fun template(raw:String,l:Letter,c:AppointmentCandidate?)=Regex("""\{(s
         TextButton({compute(false)},enabled=!vm.busy){Text("Offline")}
         TextButton({compute(true)},enabled=!vm.busy){Text("OSRM · "+vm.book.calls+"/"+s.limit)}
     }
-    if(vm.routeId==r.letter.id) vm.routeResult?.let { Text("%.1f km · %.0f min".format(it.km,it.minutes)) }
+    if(vm.routeId==r.letter.id) vm.routeResult?.let { Text("%.1f km · %.0f–%.0f min".format(it.km,it.minimum,it.minutes)) }
 }
 
 @Composable private fun ProfileEditor(vm:Dispatcher,r:Review) {
@@ -244,7 +249,7 @@ internal fun template(raw:String,l:Letter,c:AppointmentCandidate?)=Regex("""\{(s
 @Composable private fun Hold(vm:Dispatcher,r:Review) {
     val l=r.letter
     val s=vm.settings
-    val c=r.result.candidates.getOrNull(l.choice)?:return
+    val c=r.result.candidates.getOrNull(if(l.lockedStart!=null)0 else l.choice)?:return
     if(l.reserved.isNotBlank()){
         Text(if(l.reserved=="pending") T("Reservierung unklar. Kalender kontrollieren.|Hold uncertain. Check calendar.") else T("Vorläufig reserviert|Tentative hold"))
         return

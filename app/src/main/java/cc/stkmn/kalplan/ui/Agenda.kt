@@ -47,20 +47,26 @@ internal fun reserve(ctx:Context,id:String,title:String,description:String,c:App
     }
     return requireNotNull(ctx.contentResolver.insert(Events.CONTENT_URI,values)?.lastPathSegment)
 }
-internal data class Journey(val km:Double,val minutes:Double)
+internal data class Journey(val km:Double,val minutes:Double,val minimum:Double=minutes)
 internal fun rough(a:Pair<Double,Double>,b:Pair<Double,Double>):Journey {
-    val dlat=Math.toRadians(a.first-b.first)
-    val dlon=Math.toRadians(a.second-b.second)
-    val arc=sin(dlat/2).pow(2)+cos(Math.toRadians(a.first))*cos(Math.toRadians(b.first))*sin(dlon/2).pow(2)
-    val km=12742*asin(sqrt(arc.coerceIn(0.0,1.0)))
-    return Journey(km,ceil(10+km*1.45*60/45))
+    val e=cc.stkmn.kalplan.domain.proximity.ApproximateTravelEstimator().estimate(GeoPoint(a.first,a.second),GeoPoint(b.first,b.second))
+    return Journey(e.straightLineKm,e.estimatedMinutesMax.toDouble(),e.estimatedMinutesMin.toDouble())
 }
 internal fun coords(raw:String):Pair<Double,Double>? {
     val p=raw.split(',').mapNotNull { it.trim().toDoubleOrNull() }
     return if(p.size==2 && p[0] in -90.0..90.0 && p[1] in -180.0..180.0) p[0] to p[1] else null
 }
 internal suspend fun route(ctx:Context,origin:String,dest:String,online:Boolean):Journey=withContext(Dispatchers.IO) {
-    if(!online) return@withContext rough(requireNotNull(coords(origin)),requireNotNull(coords(dest)))
+    val places=Vault.read(ctx).settings.places.lines()
+    fun local(value:String):Pair<Double,Double>? {
+        coords(value)?.let { return it }
+        return places.mapNotNull { line ->
+            val key=line.substringBefore(';').trim()
+            if(key.isNotBlank() && Regex("(?<![\\p{L}0-9])"+Regex.escape(key)+"(?![\\p{L}0-9])",RegexOption.IGNORE_CASE).containsMatchIn(value))
+                coords(line.substringAfter(';')) else null
+        }.distinct().singleOrNull()
+    }
+    if(!online) return@withContext rough(requireNotNull(local(origin)),requireNotNull(local(dest)))
     Vault.edit(ctx){ b ->
         val today=LocalDate.now().toString()
         val used=if(today==b.routeDay) b.calls else 0
@@ -69,7 +75,7 @@ internal suspend fun route(ctx:Context,origin:String,dest:String,online:Boolean)
     }
     fun locate(value:String):Pair<Double,Double> {
         require(value.isNotBlank())
-        return coords(value) ?: requireNotNull(Geocoder(ctx).getFromLocationName(value,1)?.firstOrNull()).let { it.latitude to it.longitude }
+        return local(value) ?: requireNotNull(Geocoder(ctx).getFromLocationName(value,1)?.firstOrNull()).let { it.latitude to it.longitude }
     }
     val a=locate(origin)
     val b=locate(dest)

@@ -36,3 +36,18 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Smoke test on Android 35
+        timeout-minutes: 12
+        run: |
+          set -eu
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          sudo setfacl -m u:"$(whoami)":rw /dev/kvm
+          sdkmanager "emulator" "system-images;android-35;google_apis;x86_64"
+          echo no | avdmanager create avd -n test -k "system-images;android-35;google_apis;x86_64"
+          emulator -avd test -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > /tmp/emu.log 2>&1 &
+          adb wait-for-device
+          until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done
+          adb shell input keyevent 82
+          adb install app/build/outputs/apk/debug/app-debug.apk
+          python3 tools/smoke.py

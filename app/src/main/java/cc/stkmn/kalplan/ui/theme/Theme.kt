@@ -72,6 +72,7 @@ private val HighContrastDark = darkColorScheme(
 @Composable
 fun KalPlanTheme(
     choice: ThemeChoice = ThemeChoice.MATERIAL_YOU,
+    accent:String="",
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
@@ -90,7 +91,10 @@ fun KalPlanTheme(
     }
 
     MaterialTheme(
-        colorScheme = scheme,
+        colorScheme = if(accent.length!=6) scheme else {
+            val color=Color(android.graphics.Color.parseColor("#"+accent))
+            scheme.copy(primary=color,onPrimary=if(androidx.core.graphics.ColorUtils.calculateLuminance(android.graphics.Color.parseColor("#"+accent))>0.179) Color.Black else Color.White)
+        },
         content = content
     )
 }

@@ -13,7 +13,7 @@ class MainActivity : ComponentActivity() {
         val dispatcher = androidx.lifecycle.ViewModelProvider(this)[cc.stkmn.kalplan.ui.Dispatcher::class.java]
         if(savedInstanceState==null) dispatcher.focusIntent(intent)
         setContent {
-            KalPlanTheme(choice = dispatcher.theme) {
+            KalPlanTheme(choice = dispatcher.theme, accent=dispatcher.settings.accent) {
                 KalPlanApp(dispatcher)
             }
         }

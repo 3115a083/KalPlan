@@ -76,10 +76,21 @@ class AngusMailReader(
         }
     }
 
+    suspend fun attachment(folder:MailFolderRef,stableId:String,index:Int):Pair<String,ByteArray> =
+        readPart(folder,stableId) { message, _ -> mimeTextExtractor.attachment(message,index) }
+
     override suspend fun loadMessage(
         folder: MailFolderRef,
         stableId: String
-    ): MailMessageSnapshot {
+    ): MailMessageSnapshot = readPart(folder,stableId) { message,envelope ->
+        val content=mimeTextExtractor.extract(message)
+        MailMessageSnapshot(envelope,content.plainText,content.htmlText,content.attachments)
+    }
+
+    private suspend fun <T> readPart(
+        folder: MailFolderRef,
+        stableId: String, block:(Message,MailEnvelope)->T
+    ): T {
         val key = StableImapKey.parse(stableId)
         require(key.accountId == folder.accountId) { "Message account mismatch" }
         require(key.folderPath == folder.path) { "Message folder mismatch" }
@@ -97,14 +108,7 @@ class AngusMailReader(
                 val message = uidFolder.getMessageByUID(key.uid)
                     ?: error("Message no longer exists on server")
                 val envelope = message.toEnvelope(folder, uidFolder, key.uidValidity)
-                val content = mimeTextExtractor.extract(message)
-
-                MailMessageSnapshot(
-                    envelope = envelope,
-                    plainText = content.plainText,
-                    htmlText = content.htmlText,
-                    attachments = content.attachments
-                )
+                block(message,envelope)
             } finally {
                 if (mailFolder.isOpen) mailFolder.close(false)
             }

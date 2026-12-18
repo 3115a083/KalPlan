@@ -28,7 +28,11 @@ internal fun assess(l:Letter,b:Book):Review {
     val label=labels.firstOrNull { it.defaultDurationMinutes!=null }
     val override=a?.duration?.takeIf { it in 1..1440 }
     val minutes=override ?: label?.defaultDurationMinutes ?: s.minutes
-    val slots=raw.candidates.map { c ->
+    val slots=if(l.state.isNotBlank() && l.lockedStart!=null && l.lockedEnd!=null){
+        val start=Instant.ofEpochMilli(l.lockedStart)
+        val end=Instant.ofEpochMilli(l.lockedEnd)
+        listOf(AppointmentCandidate(start,end,Duration.between(start,end).toMinutes().toInt(),null,null,1.0))
+    } else raw.candidates.map { c ->
         if(c.start!=null && c.end==null) c.copy(end=c.start.plusSeconds(minutes*60L),warnings=c.warnings+"assumed")
         else c
     }

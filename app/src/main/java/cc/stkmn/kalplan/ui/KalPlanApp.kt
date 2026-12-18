@@ -172,7 +172,7 @@ internal fun KalPlanApp(vm: Dispatcher) {
                         item { Text(T("Zeitachse|Timeline"),style=MaterialTheme.typography.titleLarge) }
                         val slots=vm.reviews.filter { it.letter.state.isEmpty() || it.letter.reserved.isNotBlank() }
                             .flatMap { r -> r.result.candidates.mapIndexedNotNull { i,c ->
-                                if(c.start!=null && (r.letter.reserved.isEmpty() || r.letter.choice==i)) r to c else null
+                                if(c.start!=null && (r.letter.reserved.isEmpty() || (if(r.letter.lockedStart!=null) 0 else r.letter.choice)==i)) r to c else null
                             } }.sortedBy { it.second.start }
                         items(slots){ (r,c) ->
                             Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=if(r.letter.reserved.isBlank())
