@@ -76,6 +76,29 @@ class AngusMailReader(
         }
     }
 
+    /** Download a bounded UID set over one read-only connection. */
+    internal suspend fun batch(folder:MailFolderRef,items:List<MailEnvelope>):List<MailMessageSnapshot> {
+        require(items.size<=30)
+        if(items.isEmpty()) return emptyList()
+        return withConnectedStore(folder.accountId){ store ->
+            val box=store.getFolder(folder.path)
+            box.open(Folder.READ_ONLY)
+            try {
+                val uids=box as UIDFolder
+                val validity=uids.uidValidity
+                items.mapNotNull { item ->
+                    val key=StableImapKey.parse(item.stableId)
+                    require(key.accountId==folder.accountId && key.folderPath==folder.path && key.uidValidity==validity)
+                    try {
+                        val msg=uids.getMessageByUID(key.uid)?:return@mapNotNull null
+                        val payload=mimeTextExtractor.extract(msg)
+                        MailMessageSnapshot(item,payload.plainText,payload.htmlText,payload.attachments)
+                    } catch(_:Exception){ null }
+                }
+            } finally { if(box.isOpen) box.close(false) }
+        }
+    }
+
     suspend fun attachment(folder:MailFolderRef,stableId:String,index:Int):Pair<String,ByteArray> =
         readPart(folder,stableId) { message, _ -> mimeTextExtractor.attachment(message,index) }
 

@@ -197,9 +197,20 @@ internal class Dispatcher(app: Application) : AndroidViewModel(app) {
                 l.copy(state="pending",lockedStart=c?.start?.toEpochMilli(),lockedEnd=c?.end?.toEpochMilli())
             }
         }
+        var submitted=false
         if(!s.simulation) {
             require(account!=null && account.id==l.account)
-            transmit(ctx,account,l,to,test){ recheck() }
+            try {
+                transmit(ctx,account,l,to,test){
+                    recheck()
+                    submitted=true
+                }
+            } catch(e:Exception) {
+                if(!submitted) withContext(NonCancellable) {
+                    Vault.edit(ctx){ b -> b.modify(l.id){ it.copy(state="",lockedStart=null,lockedEnd=null) } }
+                }
+                throw e
+            }
         }
         Vault.edit(ctx){ b -> b.modify(l.id){ it.copy(state=when {
             s.simulation -> "simulated"

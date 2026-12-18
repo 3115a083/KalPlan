@@ -72,6 +72,7 @@ internal fun template(raw:String,l:Letter,c:AppointmentCandidate?)=Regex("""\{(s
             Text(T("Priorität |Priority ")+r.score+" · "+fmt.format(Instant.ofEpochMilli(l.received)),style=MaterialTheme.typography.labelLarge)
             if(r.result.labels.isNotEmpty()) Text(r.result.labels.joinToString(" · "){it.name})
             if(l.state.isNotEmpty()) Text(when(l.state){
+                "later" -> T("Später|Later")
                 "sent" -> T("Antwort gesendet|Reply sent")
                 "simulated" -> T("Simuliert|Simulated")
                 "test" -> T("An Testadresse gesendet|Sent to test address")
@@ -94,6 +95,7 @@ internal fun template(raw:String,l:Letter,c:AppointmentCandidate?)=Regex("""\{(s
                         TextButton({ vm.openAttachment(l,index) },enabled=!vm.busy){Text(T("Extern öffnen · |Open externally · ")+info)}
                     }
                 }
+                if(l.state=="pending") Text(T("Keine automatische Wiederholung. Vor dem erneuten Öffnen prüfen, ob eine Antwort gesendet wurde.|No automatic retry. Check whether a reply was sent before reopening."))
                 if(l.state.isEmpty()){
                     ProfileEditor(vm,r)
                     TextButton(edit,enabled=!vm.busy && vm.editor.body.isBlank()){Text(T("Mail korrigieren|Correct email"))}
@@ -102,9 +104,25 @@ internal fun template(raw:String,l:Letter,c:AppointmentCandidate?)=Regex("""\{(s
                     TextButton({vm.change(l.id){it.copy(state="done")}},enabled=!vm.busy){Text(T("Lokal erledigt|Mark done locally"))}
                 } else {
                     Text(l.draft)
-                    if(l.state in listOf("done","simulated","test") && l.reserved!="pending")
+                    if(l.state=="pending") {
+                        var reset by remember { mutableStateOf(false) }
+                        Flag(T("Geprüft, keine Zustellung erfolgt|Checked, no delivery occurred"),reset){reset=it}
+                        if(reset) OutlinedButton({vm.change(l.id){it.copy(state="",lockedStart=null,lockedEnd=null)}}){Text(T("Entwurf wieder öffnen|Reopen draft"))}
+                    }
+                    if(l.state in listOf("done","later","simulated","test") && l.reserved!="pending")
                         TextButton({vm.change(l.id){it.copy(state="",reserved="",lockedStart=null,lockedEnd=null)}}){Text(T("Wieder öffnen|Reopen"))}
                     if(l.decision=="yes" && l.state in setOf("sent","test","simulated")) Hold(vm,r)
+                }
+                if(l.state!="pending" && l.reserved.isBlank()) {
+                    var erase by remember { mutableStateOf(false) }
+                    TextButton({erase=true},enabled=!vm.busy){Text(T("Lokal entfernen|Remove locally"))}
+                    if(erase) AlertDialog(onDismissRequest={erase=false},
+                        title={Text(T("Lokale Kopie und Entwurf entfernen?|Remove local copy and draft?"))},
+                        text={Text(T("Die Originalmail bleibt erhalten.|The original email is retained."))},
+                        confirmButton={TextButton({vm.execute {
+                            Vault.edit(vm.ctx){ b -> b.copy(letters=b.letters.filterNot { it.id==l.id }) }
+                            if(vm.original?.id==l.id) vm.clear()
+                        }}){Text(T("Entfernen|Remove"))}},dismissButton={TextButton({erase=false}){Text(T("Abbrechen|Cancel"))}})
                 }
                 if(vm.failed) Text(T("Aktion fehlgeschlagen. Konflikte, Berechtigung und Verbindung prüfen.|Action failed. Check conflicts, permissions and connection."),color=MaterialTheme.colorScheme.error)
             }
@@ -221,9 +239,10 @@ internal fun template(raw:String,l:Letter,c:AppointmentCandidate?)=Regex("""\{(s
         TextButton({compose("yes")},enabled=c?.start!=null && c.end!=null && c.end>c.start){Text(T("Zusage|Accept"))}
         TextButton({compose("no")}){Text(T("Absage|Decline"))}
     }
+    TextButton({decision="manual";draft=l.draft}){Text(T("Frei antworten|Custom reply"))}
     if(decision.isBlank()) return
     Text(modeName(s))
-    Field(if(decision=="yes") T("Zusage|Acceptance") else T("Absage|Decline"),draft,lines=4){draft=it}
+    Field(if(decision=="yes") T("Zusage|Acceptance") else if(decision=="no") T("Absage|Decline") else T("Antwort|Reply"),draft,lines=4){draft=it}
     val prepared=l.copy(draft=draft,choice=choice,decision=decision)
     TextButton({vm.change(l.id){prepared}},enabled=!vm.busy){Text(T("Entwurf speichern|Save draft"))}
     if(!possible) Text(T("Für Versand sind eine Kontomail und ein Kalender nötig.|Delivery requires an account email and a calendar."))
@@ -240,6 +259,7 @@ internal fun template(raw:String,l:Letter,c:AppointmentCandidate?)=Regex("""\{(s
         confirmButton={TextButton({
             if(stage==1) stage=2 else {
                 stage=0
+                vm.focus=l.id
                 vm.deliver(prepared,account,recipient,c?.takeIf { it.start!=null && it.end!=null })
             }
         }){Text(if(stage==1) T("Weiter|Next") else if(s.simulation) T("Simulieren|Simulate") else T("Jetzt senden|Send now"))}},

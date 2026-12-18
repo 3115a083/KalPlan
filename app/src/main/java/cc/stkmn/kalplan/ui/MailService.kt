@@ -102,6 +102,7 @@ internal suspend fun transmit(ctx:Context,account:Account,letter:Letter,expected
         try {
             transport.connect(account.smtp,account.port,account.user,secret)
             val book=Vault.read(ctx)
+            require(test==book.settings.test.isNotBlank())
             val destination=if(test) book.settings.test else letter.sender
             require(!book.settings.simulation && destination==expected && letter.draft.isNotBlank())
             require(book.letters.single { it.id==letter.id }.state=="pending")

@@ -1,5 +1,7 @@
 package cc.stkmn.kalplan.ui
 
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -93,13 +95,16 @@ internal fun KalPlanApp(vm: Dispatcher) {
         }
         var editorScroll by remember { mutableStateOf(0) }
         var archive by remember { mutableStateOf(false) }
+        var order by rememberSaveable { mutableIntStateOf(0) }
+        var swipe by rememberSaveable { mutableStateOf(false) }
+        var compose by rememberSaveable { mutableStateOf(false) }
         var filter by remember { mutableStateOf("") }
-        LaunchedEffect(vm.focus,vm.ready) {
+        LaunchedEffect(vm.focus,vm.ready,vm.reviews.firstOrNull { it.letter.id==vm.focus }?.letter?.state) {
             val r=vm.reviews.find { it.letter.id==vm.focus }
             if(r!=null) {
                 section=if(r.unclear) MainSection.UNCLEAR else MainSection.REQUESTS
                 filter=""
-                archive=r.letter.state.isNotEmpty()
+                archive=r.letter.state.isNotEmpty() && r.letter.state!="pending"
                 editorScroll++
             }
         }
@@ -116,9 +121,13 @@ internal fun KalPlanApp(vm: Dispatcher) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(modeName(vm.settings)+" · Europe/Berlin",
                                     style = MaterialTheme.typography.labelLarge)
-                                if (vm.editor.body.isBlank() && vm.original==null) OutlinedButton({
+                                if(vm.editor.body.isBlank() && vm.original==null) Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                    FilledTonalButton({compose=!compose}){Text(if(compose) T("Schließen|Close") else T("Text einfügen|Paste text"))}
+                                    OutlinedButton({
                                     picker.launch(arrayOf("message/rfc822", "application/octet-stream"))
-                                }, enabled = !vm.busy) { Text(T("EML öffnen · max. 2 MB|Open EML · max. 2 MB")) }
+                                }, enabled = !vm.busy) { Text(T("EML öffnen|Open EML")) }
+                                }
+                                if(compose || vm.editor.body.isNotBlank() || vm.original!=null){
                                 if (vm.editor.subject.isNotBlank() || vm.original!=null) OutlinedTextField(vm.editor.subject,
                                     { vm.editor = vm.editor.copy(subject = it.take(500)) },
                                     Modifier.fillMaxWidth(), enabled = !vm.busy, label = { Text(T("Betreff|Subject")) })
@@ -127,7 +136,7 @@ internal fun KalPlanApp(vm: Dispatcher) {
                                     label = { Text(T("Mailtext einfügen oder korrigieren|Paste or correct email text")) })
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button({
-                                        vm.analyse { archive=false; filter=""; section = if (it) MainSection.UNCLEAR else MainSection.REQUESTS }
+                                        vm.analyse { compose=false; archive=false; filter=""; section = if (it) MainSection.UNCLEAR else MainSection.REQUESTS }
                                     }, enabled = !vm.busy && vm.editor.body.isNotBlank()) { Text(T("Auswerten|Analyse")) }
                                     val example = T("Online-Termin per Zoom|Online meeting via Zoom")
                                     TextButton({
@@ -135,10 +144,12 @@ internal fun KalPlanApp(vm: Dispatcher) {
                                         vm.editor = ExtractionInput("", "", "$example\n$date 09:00 - 10:30", Instant.now())
                                     }, enabled = !vm.busy && vm.editor.body.isBlank()) { Text(T("Beispiel|Example")) }
                                     TextButton({
+                                        compose=false
                                         vm.clear()
                                         vm.editor = ExtractionInput("", "", "", Instant.now())
                                     }, enabled = !vm.busy) { Text(T("Leeren|Clear")) }
                                 }
+                            }
                             }
                         }
                         item {
@@ -148,18 +159,41 @@ internal fun KalPlanApp(vm: Dispatcher) {
                                 TextButton({ vm.sync() },enabled=!vm.busy && vm.book.accounts.isNotEmpty()){ Text(T("Abrufen|Sync")) }
                             }
                             Field(T("Suche|Search"),filter){ filter=it }
+                            val orders=listOf(T("Priorität|Priority"),T("Eingang|Received"),T("Termin|Appointment"),T("Wert|Value"))
+                            Row {
+                                TextButton({order=(order+1)%orders.size}){Text("↕ "+orders[order])}
+                                FilterChip(selected=swipe,onClick={swipe=!swipe},label={Text(T("Wischen|Swipe"))})
+                            }
+                            if(swipe) Text(T("Links für später, rechts zum Prüfen. Kein Versand.|Left for later, right to review. No sending."))
                         }
                         val list=vm.reviews.filter { r -> r.unclear==(section==MainSection.UNCLEAR) &&
                             (r.letter.state.isNotEmpty()==archive || r.letter.state=="pending") &&
                             (r.source.combined+r.source.sender+r.result.labels.joinToString()).contains(filter,true)
+                        }.sortedBy { r ->
+                            val c=r.result.candidates.firstOrNull()
+                            when(order){
+                                1 -> -r.letter.received.toDouble()
+                                2 -> c?.start?.toEpochMilli()?.toDouble()?:Double.MAX_VALUE
+                                3 -> if(c?.start!=null && c.end!=null) -estimate(vm.settings,Duration.between(c.start,c.end).toMinutes(),0.0,0.0).total else 0.0
+                                else -> -r.score.toDouble()
+                            }
                         }.sortedByDescending { it.letter.id==vm.focus }
                         item { Text((if(archive) T("Verlauf|History") else T("Offen|Open"))+" · "+list.size,style=MaterialTheme.typography.titleLarge) }
                         items(list,key={it.letter.id}) { r ->
+                            val gesture=if(!swipe || archive || r.letter.state.isNotEmpty()) Modifier else Modifier.pointerInput(r.letter.id) {
+                                var distance=0f
+                                detectHorizontalDragGestures(onDragStart={distance=0f},onDragEnd={
+                                    if(distance>100.dp.toPx()){vm.focus=r.letter.id;vm.suggested="yes"}
+                                    if(distance< -100.dp.toPx()) vm.change(r.letter.id){it.copy(state="later")}
+                                }){change,dx->change.consume();distance+=dx}
+                            }
+                            Column(gesture) {
                             ReviewCard(r,vm) {
                                 vm.editor=r.source
                                 vm.original=r.letter
                                 section=MainSection.REQUESTS
                                 editorScroll++
+                            }
                             }
                         }
                     }

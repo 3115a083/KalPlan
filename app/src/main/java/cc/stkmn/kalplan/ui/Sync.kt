@@ -48,14 +48,17 @@ internal object Sync {
                 try {
                     val mail=a.reader(ctx)
                     val folder=MailFolderRef(a.id,f)
+                    if(incoming.size>=60) break
                     val list=mail.listNewMessages(folder,null,30).sortedByDescending { it.receivedAt }
-                    for(item in list) {
+                    val missing=list.filterNot { it.stableId in known }.take(60-incoming.size)
+                    val loaded=mail.batch(folder,missing)
+                    errors+=missing.size-loaded.size
+                    for(message in loaded) {
                         ensureActive()
-                        if(item.stableId in known || incoming.size>=60) continue
                         try {
-                            incoming+=mail.loadMessage(folder,item.stableId).letter(a.id,f)
-                            known+=item.stableId
-                        } catch(e:CancellationException){ throw e } catch(_:Exception){ errors++ }
+                            incoming+=message.letter(a.id,f)
+                            known+=message.envelope.stableId
+                        } catch(_:Exception){ errors++ }
                     }
                 } catch(e:CancellationException){ throw e } catch(_:Exception){ errors++ }
             }
