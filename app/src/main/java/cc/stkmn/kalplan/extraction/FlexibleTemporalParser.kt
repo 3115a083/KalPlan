@@ -127,8 +127,15 @@ class FlexibleTemporalParser {
         )
 
         val times = parseTimes(sanitizedTimeText, rules)
-        val parsedStartTime = times.first
-        val parsedEndTime = times.second
+        // Bind each date to its own following time window. A single trailing
+        // time after a list of dates remains shared.
+        val windows = if (dates.size > 1 && dateText == timeText) {
+            dates.mapIndexed { i, token ->
+                val until = dates.getOrNull(i + 1)?.range?.first ?: dateText.length
+                parseTimes(dateText.substring(minOf(token.range.last + 1, until), until), rules)
+            }
+        } else emptyList()
+        val separate = windows.dropLast(1).any { it.first != null }
         val duration = parseDurationMinutes(durationText)
         if (durationText.isNotBlank() && duration == null) {
             issues += ExtractionIssue(
@@ -147,7 +154,7 @@ class FlexibleTemporalParser {
             return TemporalParseResult(emptyList(), duration, issues)
         }
 
-        if (parsedStartTime == null) {
+        if (times.first == null || (separate && windows.any { it.first == null })) {
             issues += ExtractionIssue(
                 code = "time_missing",
                 message = "No start time could be extracted.",
@@ -155,7 +162,8 @@ class FlexibleTemporalParser {
             )
         }
 
-        val candidates = dates.map { token ->
+        val candidates = dates.mapIndexed { index, token ->
+            val (parsedStartTime, parsedEndTime) = if (separate) windows[index] else times
             val warnings = mutableListOf<String>()
             var confidence = if (token.explicitYear) 0.96 else 0.88
 
@@ -241,7 +249,7 @@ class FlexibleTemporalParser {
         issues: MutableList<ExtractionIssue>
     ): List<DateToken> {
         val relative = relativeDates(text, referenceDate, rules)
-        if (relative.isNotEmpty()) return relative
+
 
         val iso = isoDate.findAll(text).mapNotNull { match ->
             val year = match.groupValues[1].toInt()
@@ -339,10 +347,11 @@ class FlexibleTemporalParser {
             if (mdy.isNotEmpty()) return mdy.distinctBy { it.date to it.range }
         }
 
+        if (relative.isNotEmpty()) return relative
         val weekday = weekdayDates(text, referenceDate, rules)
         if (weekday.isNotEmpty()) return weekday
 
-        return emptyList()
+        return relative
     }
 
     private fun relativeDates(

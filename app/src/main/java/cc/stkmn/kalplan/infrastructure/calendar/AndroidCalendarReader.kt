@@ -41,7 +41,7 @@ class AndroidCalendarReader(
                         )
                     )
                 }
-            }
+            } ?: error("Calendar provider unavailable")
         }
     }
 
@@ -66,9 +66,6 @@ class AndroidCalendarReader(
             CalendarContract.Instances.CALENDAR_ID,
             CalendarContract.Instances.BEGIN,
             CalendarContract.Instances.END,
-            CalendarContract.Instances.TITLE,
-            CalendarContract.Instances.EVENT_LOCATION,
-            CalendarContract.Instances.DESCRIPTION,
             CalendarContract.Instances.ALL_DAY,
             CalendarContract.Instances.AVAILABILITY
         )
@@ -77,8 +74,8 @@ class AndroidCalendarReader(
             context.contentResolver.query(
                 uri,
                 projection,
-                null,
-                null,
+                CalendarContract.Instances.CALENDAR_ID + " IN (" + numericIds.joinToString(",") { "?" } + ")",
+                numericIds.map { it.toString() }.toTypedArray(),
                 CalendarContract.Instances.BEGIN + " ASC"
             )?.use { cursor ->
                 while (cursor.moveToNext()) {
@@ -91,15 +88,15 @@ class AndroidCalendarReader(
                             calendarId = calendarId.toString(),
                             start = Instant.ofEpochMilli(cursor.getLong(2)),
                             end = Instant.ofEpochMilli(cursor.getLong(3)),
-                            title = cursor.getString(4),
-                            location = cursor.getString(5),
-                            description = cursor.getString(6),
-                            allDay = cursor.getInt(7) != 0,
-                            busyStatus = cursor.getInt(8).toBusyStatus()
+                            title = null,
+                            location = null,
+                            description = null,
+                            allDay = cursor.getInt(4) != 0,
+                            busyStatus = cursor.getInt(5).toBusyStatus()
                         )
                     )
                 }
-            }
+            } ?: error("Calendar provider unavailable")
         }
     }
 
