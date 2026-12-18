@@ -1,159 +1,26 @@
-# KalPlan
+# KalPlan · Android test build
 
-KalPlan is an Android app for safely processing appointment and job requests from email folders.
+KalPlan reviews appointment requests in an Android 8+ Material 3 dispatcher. Use synthetic mail and a test mailbox before live use. Test builds may be signed with a different temporary CI key. Prefer a separate Android test profile. Uninstallation clears local data.
 
-It is designed to extract requests from IMAP mail, compare them with selected Android calendars, rank them, optionally estimate value and travel feasibility, and help the user accept or decline them without unsafe automation.
+## Start
 
-## Status
+- **Demo** adds four synthetic examples. Requests and Unclear have separate histories. Open a card for guided field mappings, score, timing, travel, reply and hold.
+- **Paste text** accepts up to 32,000 characters including subject. **Open EML** accepts files up to 2 MiB. Check the preview and analyse. Times are Europe/Berlin, numeric dates day first.
+- Swipe is optional. Swipe right to review, left to defer. Reopen deferred requests from History.
+- **Simulation is on by default.** Choose an appointment, compose a reply and confirm twice. A simulated acceptance supports a local tentative hold. Check the other overlapping demo appointment. A hold is never a confirmed job.
+- Calendar permission is optional for simulations. Select calendars, private fields and a writable target under Calendar. Android calendars synced by other apps can be used. The app does not directly sync CalDAV.
+- Change label weights in Settings with one rule per line, e.g. Praxis+Berlin;30;90. Sender preference, age, duration and confidence contribute separately. Set hourly rate, billing increment, travel rate and distance cost to see a breakdown.
 
-**0.2 test build. Use synthetic mail and test accounts only.**
+## Connections
 
-In Requests, tap Example then Analyse, paste text, or open an EML (2 MiB maximum).
-Reviews use Europe/Berlin and day-first numeric dates. Check Unclear for ambiguous results.
-Review the original text, correct it and analyse again. Quoted replies can be excluded.
-Settings supports one manual IMAP session (implicit TLS, port 993, app password).
-The last 20 envelopes load first. Selecting an envelope fetches its contents read-only.
-Disconnect after use. Passwords, reviews (up to 50) and drafts are session-only.
-Only the appearance preference persists. Calendar access is optional and read-only.
-Select visible calendars and check an individual slot for overlaps. An unknown duration
-uses 60 minutes for this check. Results are snapshots, with no travel guarantee.
-No background sync, AI, SMTP, calendar writes, notifications or widget in this build.
-Drafts simulate replies. Do not rely on these results for booking decisions.
+- Add one or more test accounts with IMAP over implicit TLS 993, SMTP over TLS 465 or mandatory STARTTLS 587. Use the same email address and app password for both. Separate folder paths with semicolons.
+- Microsoft OAuth requires your own public client registration, redirect cc.stkmn.kalplan:/oauth and delegated IMAP and SMTP scopes. Availability depends on tenant settings. No bundled client identity. Google accounts require an app password where permitted.
+- Manual sync is the initial mode. Optional scheduled sync can be paused by weekday or date. 5–14 minutes uses best-effort jobs and 15+ minutes uses periodic work. No exact timing. Each poll considers 30 latest envelopes per folder, 60 new messages per run and 300 local records for sync. No historical mailbox migration. Attachments are opened manually via other apps for supported types only.
+- **SMTP is real when simulation is off.** Configure a test recipient first. If empty, delivery goes to the original sender. Check the displayed destination, subject and content before both confirmations. There is no automatic send or retry. A pending result requires manual investigation before resetting. Only an explicit live acceptance can be followed by a real tentative hold in the selected calendar. No IMAP message flags, moves or deletion.
+- Local records and credentials use Android Keystore and AES-GCM. Settings include retention for completed items. Local holds are retained. External viewers receive read access to a temporary file in private cache. Widgets show counts and neutral row labels. Five rapid taps on the credit enable diagnostic mode and reset simulation. Copy only redacted diagnostics.
+- Offline estimates use coordinates or user-maintained postal code and place mappings. Online route lookup is manual, uses the Android geocoder and OSRM public routing service and shares locations. Use only non-sensitive examples. No cloud AI and no automatic route lookup.
+- This is a beta. Check extracted fields against the original. No guarantee of delivery, travel feasibility or recognition completeness.
 
-The repository currently contains:
-- Android 8+ project base.
-- Jetpack Compose + Material 3.
-- German and English resources.
-- Dispatcher navigation shell.
-- Material You / preset theme foundation.
-- domain models with multiple labels.
-- tested duration fallback policy.
-- tested offline rough-distance estimator.
-- protocol ports for mail/calendar/routing/AI.
-- Angus Mail session configuration with strict TLS/XOAUTH2 modes.
-- CI and dependency update configuration.
+## Development
 
-Manual IMAP reads only. Sending and calendar writes are disabled.
-
-## Core safety model
-
-- no autonomous mail replies.
-- Accept/Decline always require explicit user interaction.
-- productive sending will require a second confirmation.
-- calendar is rechecked immediately before sending.
-- a sent acceptance can create only an optional reservation, not a booked job.
-- V1 mail processing is server-side read-only.
-- no permanent mail deletion.
-- routing is manual only.
-- cloud AI is opt-in only.
-
-## Offline rough travel estimate
-
-KalPlan can estimate rough proximity without contacting a routing provider.
-
-A local postcode/city index resolves approximate centroids. KalPlan then calculates straight-line distance and a conservative travel-time range.
-
-Example intent:
-- Dortmund to Bochum is recognized as much closer than Dortmund to Euskirchen.
-- no API quota is consumed.
-- no customer location is sent to a third party.
-
-The result is explicitly shown as an offline estimate, not a route.
-
-See [docs/OFFLINE_PROXIMITY.md](docs/OFFLINE_PROXIMITY.md).
-
-## Protocol libraries
-
-KalPlan avoids custom protocol implementations.
-
-Current base:
-- IMAP/SMTP/MIME: Eclipse Angus Mail.
-- background work: AndroidX WorkManager.
-- Android calendar: CalendarContract adapter planned.
-
-Later:
-- OAuth via maintained provider/native libraries.
-- CalDAV via dav4jvm / DAVx5 ecosystem libraries where suitable.
-
-See [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
-
-## Duration fallback
-
-When duration cannot be extracted:
-
-1. profile override.
-2. highest-priority label override.
-3. global default of 60 minutes.
-
-If equal-priority labels specify different durations, the longer duration wins conservatively.
-
-## UI
-
-Design direction: **Dispatcher + Timeline**.
-
-- compact request list.
-- multiple labels per request.
-- timeline in request detail/calendar context.
-- Swipe is an alternate triage view.
-- no prominent Today section.
-- Material You or editable KalPlan presets.
-- reservations use a light, low-saturation ghost appearance.
-
-## Build
-
-Requirements:
-- JDK 17.
-- Gradle Wrapper 9.6.
-- Android SDK 37.
-
-Commands:
-
-~~~bash
-./gradlew :app:testDebugUnitTest
-./gradlew :app:assembleDebug
-~~~
-
-CI uses the same Gradle version.
-
-## Project structure
-
-~~~text
-app/src/main/java/cc/stkmn/kalplan/
-  core/
-  domain/
-    model/
-    policy/
-    port/
-    proximity/
-  infrastructure/
-    mail/
-  ui/
-docs/
-~~~
-
-Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/SECURITY.md](docs/SECURITY.md) before adding network or write operations.
-
-
-## Extraction pipeline
-
-KalPlan now contains a deterministic extraction core inspired by ShareParser's profile/rule architecture.
-
-Implemented:
-- versioned data-only profiles.
-- matchers for sender, subject, body and combined content.
-- ordered extractors with capture groups and transformations.
-- guided rules created from example lines or selections.
-- Unicode/HTML-mail text normalization.
-- German and English date/time parsing.
-- relative dates and weekdays.
-- duration parsing.
-- multiple date candidates without assuming recurrence.
-- explicit alternative/multiple/unclear date relations.
-- suspicious explicit-year warnings without silent correction.
-- online/onsite/hybrid classification.
-- local street/postcode/city heuristics.
-- multiple simultaneous labels.
-- extraction confidence, evidence and review issues.
-- separate READY / USER_CHOICE_REQUIRED / UNCLEAR disposition.
-
-See [docs/EXTRACTION_PROFILES.md](docs/EXTRACTION_PROFILES.md).
+Run ./gradlew :app:testDebugUnitTest :app:assembleDebug with JDK 17 and Android SDK 37. The Android workflow also starts an API 35 emulator for a synthetic smoke test. See docs for the original architecture and background.
