@@ -1,6 +1,7 @@
 <resources>
     <string name="dispatch_action_failed_check_input_permis">Action failed. Check input, permissions or connection.</string>
     <string name="dispatch_local_test_no_sending_europe_ber">Local test · No sending · Europe/Berlin</string>
+    <string name="dispatch_subject">Subject</string>
     <string name="dispatch_paste_or_correct_email_text">Paste or correct email text</string>
     <string name="dispatch_analyse">Analyse</string>
     <string name="dispatch_online_meeting_via_zoom">Online meeting via Zoom</string>
@@ -12,6 +13,8 @@
     <string name="dispatch_load_calendars">Load calendars</string>
     <string name="dispatch_request_timeline">Request timeline</string>
     <string name="dispatch_review_required">Review required</string>
+    <string name="dispatch_quoted_replies_excluded">Quoted replies excluded</string>
+    <string name="dispatch_check_day_and_month">Check day and month</string>
     <string name="dispatch_no_date_detected">No date detected</string>
     <string name="dispatch_close">Close</string>
     <string name="dispatch_email_and_draft_reply">Email and draft reply</string>
@@ -25,11 +28,14 @@
     <string name="dispatch_time_missing">Time missing</string>
     <string name="dispatch_60_min_assumed">60 min assumed</string>
     <string name="dispatch_travel_unchecked">Travel unchecked</string>
+    <string name="dispatch_year_inferred">Year inferred</string>
+    <string name="dispatch_check_year">Check year</string>
     <string name="dispatch_calendar_unchecked">Calendar unchecked</string>
     <string name="dispatch_check_availability">Check availability</string>
     <string name="dispatch_time_conflict">Time conflict</string>
     <string name="dispatch_no_overlap_found">No overlap found</string>
     <string name="dispatch_test_accounts_only_read_only_acc">Test accounts only. Read-only access to up to 20 messages. Password kept in memory until disconnect. Last 50 reviews kept for this session only.</string>
+    <string name="dispatch_folder_is_empty">Folder is empty</string>
     <string name="dispatch_username">Username</string>
     <string name="dispatch_app_password">App password</string>
     <string name="dispatch_folder">Folder</string>

@@ -23,7 +23,8 @@ internal class MimeTextExtractor(
         )
     }
 
-    private fun visit(part: Part, state: State) {
+    private fun visit(part: Part, state: State, depth: Int = 0) {
+        require(depth <= 12 && ++state.parts <= 128)
         val fileName = runCatching { part.fileName }.getOrNull()
         val disposition = runCatching { part.disposition }.getOrNull()
         val mimeType = runCatching { part.contentType.substringBefore(';').trim() }
@@ -52,11 +53,13 @@ internal class MimeTextExtractor(
 
         when {
             part.isMimeType("text/plain") -> {
+                require(part.size in 0..1_048_576)
                 val text = runCatching { part.content as? String }.getOrNull() ?: return
                 state.appendPlain(text)
             }
 
             part.isMimeType("text/html") -> {
+                require(part.size in 0..1_048_576)
                 val text = runCatching { part.content as? String }.getOrNull() ?: return
                 state.appendHtml(text)
             }
@@ -64,14 +67,14 @@ internal class MimeTextExtractor(
             part.isMimeType("multipart/*") -> {
                 val multipart = runCatching { part.content as? Multipart }.getOrNull() ?: return
                 for (index in 0 until multipart.count) {
-                    visit(multipart.getBodyPart(index), state)
+                    visit(multipart.getBodyPart(index), state, depth + 1)
                     if (state.isTextFull()) break
                 }
             }
 
             part.isMimeType("message/rfc822") -> {
                 val nested = runCatching { part.content as? Part }.getOrNull() ?: return
-                visit(nested, state)
+                visit(nested, state, depth + 1)
             }
         }
     }
@@ -79,6 +82,7 @@ internal class MimeTextExtractor(
     private class State(
         private val maxChars: Int
     ) {
+        var parts = 0
         val plain = StringBuilder()
         val html = StringBuilder()
         val attachments = mutableListOf<MailAttachmentMeta>()

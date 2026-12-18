@@ -21,7 +21,7 @@ internal data class Review(val source: ExtractionInput, val result: ExtractionRe
 
 internal class Dispatcher(app: Application) : AndroidViewModel(app) {
     private val reader = AndroidCalendarReader(app)
-    private val parser = KalPlanExtractionPipeline()
+    private val parser = ReviewParser()
     var reviews by mutableStateOf(listOf<Review>())
     var editor by mutableStateOf(ExtractionInput("", "", "", Instant.now()))
     var editing by mutableStateOf<Review?>(null)
@@ -34,6 +34,7 @@ internal class Dispatcher(app: Application) : AndroidViewModel(app) {
     var host by mutableStateOf("")
     var username by mutableStateOf("")
     var folder by mutableStateOf("INBOX")
+    var emptyFolder by mutableStateOf(false)
     var inbox by mutableStateOf(listOf<MailEnvelope>())
     private var connection: Pair<AngusMailReader, MailFolderRef>? = null
 
@@ -53,7 +54,7 @@ internal class Dispatcher(app: Application) : AndroidViewModel(app) {
         val input = editor
         require(input.combined.length in 1..32000)
         val review = withContext(Dispatchers.Default) {
-            Review(input, parser.extract(input, null))
+            Review(input, parser.extract(input))
         }
         reviews = (listOf(review) + reviews.filter { it !== editing && it.source != input }).take(50)
         editing = null
@@ -83,6 +84,7 @@ internal class Dispatcher(app: Application) : AndroidViewModel(app) {
 
     fun disconnect() {
         connection = null
+        emptyFolder = false
         inbox = emptyList()
     }
 
@@ -98,6 +100,7 @@ internal class Dispatcher(app: Application) : AndroidViewModel(app) {
         })
         val ref = MailFolderRef("session", folder)
         inbox = mail.listNewMessages(ref, null, 20).sortedByDescending { it.receivedAt }
+        emptyFolder = inbox.isEmpty()
         if (inbox.isNotEmpty()) connection = mail to ref
     }
 
@@ -110,7 +113,7 @@ internal class Dispatcher(app: Application) : AndroidViewModel(app) {
                 .replace(Regex("(?i)</tr>"), "<br>"), Html.FROM_HTML_MODE_COMPACT).toString()
         }
         val input = ExtractionInput(item.sender, item.subject, body, item.receivedAt)
-        require(input.combined.length in 1..32000)
+        require(body.isNotBlank() && input.combined.length in 1..32000)
         editing = null
         editor = input
         done()

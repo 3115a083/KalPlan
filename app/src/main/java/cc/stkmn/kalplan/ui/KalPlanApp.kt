@@ -99,7 +99,9 @@ internal fun KalPlanApp(vm: Dispatcher) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(stringResource(R.string.dispatch_local_test_no_sending_europe_ber),
                                     style = MaterialTheme.typography.labelLarge)
-                                if (vm.editor.subject.isNotBlank()) Text(vm.editor.subject)
+                                if (vm.editor.subject.isNotBlank()) OutlinedTextField(vm.editor.subject,
+                                    { vm.editor = vm.editor.copy(subject = it.take(500)) },
+                                    Modifier.fillMaxWidth(), enabled = !vm.busy, label = { Text(stringResource(R.string.dispatch_subject)) })
                                 OutlinedTextField(vm.editor.body, { if (it.length <= 32000) vm.editor = vm.editor.copy(body = it) },
                                     Modifier.fillMaxWidth(), enabled = !vm.busy, minLines = 3, maxLines = 7,
                                     label = { Text(stringResource(R.string.dispatch_paste_or_correct_email_text)) })
@@ -179,6 +181,8 @@ private fun ReviewCard(review: Review, vm: Dispatcher, edit: () -> Unit) {
                 style = MaterialTheme.typography.titleMedium)
             if (review.source.sender.isNotBlank()) Text(review.source.sender)
             if (review.unclear) Text(stringResource(R.string.dispatch_review_required), color = MaterialTheme.colorScheme.error)
+            if (review.result.issues.any { it.code == "quoted" }) Text(stringResource(R.string.dispatch_quoted_replies_excluded))
+            if (review.result.issues.any { it.code == "date_order" }) Text(stringResource(R.string.dispatch_check_day_and_month))
             if (review.result.candidates.isEmpty()) Text(stringResource(R.string.dispatch_no_date_detected))
             review.result.candidates.forEach { Slot(it, vm) }
             TextButton({ expanded = !expanded }) { Text(if (expanded) stringResource(R.string.dispatch_close) else stringResource(R.string.dispatch_email_and_draft_reply)) }
@@ -218,7 +222,8 @@ private fun Slot(c: AppointmentCandidate, vm: Dispatcher) {
                 else Duration.between(start, end).toMinutes().toString() + " min")
             Text(if (c.online == true) "Online" else listOfNotNull(c.locationText,
                 stringResource(R.string.dispatch_travel_unchecked)).joinToString(" · "))
-            if (c.warnings.isNotEmpty()) Text(c.warnings.joinToString { it.replace('_', ' ') })
+            if ("year_inferred" in c.warnings) Text(stringResource(R.string.dispatch_year_inferred))
+            if ("explicit_year_suspicious" in c.warnings) Text(stringResource(R.string.dispatch_check_year))
             if (vm.selected.isEmpty()) Text(stringResource(R.string.dispatch_calendar_unchecked))
             else {
                 OutlinedButton({ vm.check(c) }, enabled = !vm.busy && end > start) {
@@ -243,6 +248,7 @@ private fun MailSettings(vm: Dispatcher) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("KalPlan 0.2 · IMAP / TLS · 993", style = MaterialTheme.typography.titleLarge)
         Text(stringResource(R.string.dispatch_test_accounts_only_read_only_acc))
+        if (vm.emptyFolder) Text(stringResource(R.string.dispatch_folder_is_empty))
         if (vm.inbox.isEmpty()) {
             OutlinedTextField(vm.host, { vm.host = it.trim() }, singleLine = true,
                 label = { Text("IMAP Server") }, enabled = !vm.busy)

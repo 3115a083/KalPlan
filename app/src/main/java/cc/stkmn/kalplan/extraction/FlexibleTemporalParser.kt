@@ -220,21 +220,21 @@ class FlexibleTemporalParser {
         var total = 0.0
         var matched = false
 
-        Regex("(\\d+(?:\\.\\d+)?)\\s*(?:h|std\\.?|stunden?|hours?)", RegexOption.IGNORE_CASE)
+        Regex("(\\d+(?:\\.\\d+)?)\\s*(?:hours?|stunden?|std\\.?|h)(?!\\p{L})", RegexOption.IGNORE_CASE)
             .findAll(normalized)
             .forEach {
                 total += (it.groupValues[1].toDoubleOrNull() ?: 0.0) * 60.0
                 matched = true
             }
 
-        Regex("(\\d+(?:\\.\\d+)?)\\s*(?:min\\.?|minuten?|minutes?)", RegexOption.IGNORE_CASE)
+        Regex("(\\d+(?:\\.\\d+)?)\\s*(?:minuten?|minutes?|min\\.?)(?!\\p{L})", RegexOption.IGNORE_CASE)
             .findAll(normalized)
             .forEach {
                 total += it.groupValues[1].toDoubleOrNull() ?: 0.0
                 matched = true
             }
 
-        if (matched && total > 0.0) return total.roundToInt()
+        if (matched && total > 0.0) return total.takeIf { it <= 4320.0 }?.roundToInt()?.takeIf { it > 0 }
 
         val plainHours = normalized.toDoubleOrNull()
         return plainHours
@@ -351,7 +351,7 @@ class FlexibleTemporalParser {
         val weekday = weekdayDates(text, referenceDate, rules)
         if (weekday.isNotEmpty()) return weekday
 
-        return relative
+        return emptyList()
     }
 
     private fun relativeDates(

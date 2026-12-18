@@ -1,6 +1,7 @@
 <resources>
     <string name="dispatch_action_failed_check_input_permis">Aktion fehlgeschlagen. Eingabe, Zugriff oder Verbindung prüfen.</string>
     <string name="dispatch_local_test_no_sending_europe_ber">Lokaler Test · Kein Versand · Europe/Berlin</string>
+    <string name="dispatch_subject">Betreff</string>
     <string name="dispatch_paste_or_correct_email_text">Mailtext einfügen oder korrigieren</string>
     <string name="dispatch_analyse">Auswerten</string>
     <string name="dispatch_online_meeting_via_zoom">Online-Termin per Zoom</string>
@@ -12,6 +13,8 @@
     <string name="dispatch_load_calendars">Kalender laden</string>
     <string name="dispatch_request_timeline">Zeitachse der Anfragen</string>
     <string name="dispatch_review_required">Manuell prüfen</string>
+    <string name="dispatch_quoted_replies_excluded">Zitierter Verlauf ausgeblendet</string>
+    <string name="dispatch_check_day_and_month">Tag und Monat prüfen</string>
     <string name="dispatch_no_date_detected">Kein Datum erkannt</string>
     <string name="dispatch_close">Schließen</string>
     <string name="dispatch_email_and_draft_reply">Mail und Antwortentwurf</string>
@@ -25,11 +28,14 @@
     <string name="dispatch_time_missing">Uhrzeit fehlt</string>
     <string name="dispatch_60_min_assumed">60 min angenommen</string>
     <string name="dispatch_travel_unchecked">Fahrzeit ungeprüft</string>
+    <string name="dispatch_year_inferred">Jahr geschätzt</string>
+    <string name="dispatch_check_year">Jahreszahl prüfen</string>
     <string name="dispatch_calendar_unchecked">Kalender ungeprüft</string>
     <string name="dispatch_check_availability">Belegung prüfen</string>
     <string name="dispatch_time_conflict">Zeitkonflikt</string>
     <string name="dispatch_no_overlap_found">Keine Überschneidung gefunden</string>
     <string name="dispatch_test_accounts_only_read_only_acc">Nur Testkonto verwenden. Nur Lesezugriff. Bis zu 20 Mails. Passwort bleibt bis zur Trennung im Speicher. Die letzten 50 Auswertungen bleiben nur in dieser Sitzung.</string>
+    <string name="dispatch_folder_is_empty">Ordner ist leer</string>
     <string name="dispatch_username">Benutzername</string>
     <string name="dispatch_app_password">App-Passwort</string>
     <string name="dispatch_folder">Ordner</string>
