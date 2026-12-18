@@ -76,10 +76,44 @@ class AngusMailReader(
         }
     }
 
+    /** Download a bounded UID set over one read-only connection. */
+    internal suspend fun batch(folder:MailFolderRef,items:List<MailEnvelope>):List<MailMessageSnapshot> {
+        require(items.size<=30)
+        if(items.isEmpty()) return emptyList()
+        return withConnectedStore(folder.accountId){ store ->
+            val box=store.getFolder(folder.path)
+            box.open(Folder.READ_ONLY)
+            try {
+                val uids=box as UIDFolder
+                val validity=uids.uidValidity
+                items.mapNotNull { item ->
+                    val key=StableImapKey.parse(item.stableId)
+                    require(key.accountId==folder.accountId && key.folderPath==folder.path && key.uidValidity==validity)
+                    try {
+                        val msg=uids.getMessageByUID(key.uid)?:return@mapNotNull null
+                        val payload=mimeTextExtractor.extract(msg)
+                        MailMessageSnapshot(item,payload.plainText,payload.htmlText,payload.attachments)
+                    } catch(_:Exception){ null }
+                }
+            } finally { if(box.isOpen) box.close(false) }
+        }
+    }
+
+    suspend fun attachment(folder:MailFolderRef,stableId:String,index:Int):Pair<String,ByteArray> =
+        readPart(folder,stableId) { message, _ -> mimeTextExtractor.attachment(message,index) }
+
     override suspend fun loadMessage(
         folder: MailFolderRef,
         stableId: String
-    ): MailMessageSnapshot {
+    ): MailMessageSnapshot = readPart(folder,stableId) { message,envelope ->
+        val content=mimeTextExtractor.extract(message)
+        MailMessageSnapshot(envelope,content.plainText,content.htmlText,content.attachments)
+    }
+
+    private suspend fun <T> readPart(
+        folder: MailFolderRef,
+        stableId: String, block:(Message,MailEnvelope)->T
+    ): T {
         val key = StableImapKey.parse(stableId)
         require(key.accountId == folder.accountId) { "Message account mismatch" }
         require(key.folderPath == folder.path) { "Message folder mismatch" }
@@ -97,14 +131,7 @@ class AngusMailReader(
                 val message = uidFolder.getMessageByUID(key.uid)
                     ?: error("Message no longer exists on server")
                 val envelope = message.toEnvelope(folder, uidFolder, key.uidValidity)
-                val content = mimeTextExtractor.extract(message)
-
-                MailMessageSnapshot(
-                    envelope = envelope,
-                    plainText = content.plainText,
-                    htmlText = content.htmlText,
-                    attachments = content.attachments
-                )
+                block(message,envelope)
             } finally {
                 if (mailFolder.isOpen) mailFolder.close(false)
             }

@@ -16,7 +16,8 @@ class KalPlanExtractionPipeline(
     fun extract(
         input: ExtractionInput,
         profile: ExtractionProfile?,
-        labelRules: List<LabelRule> = emptyList()
+        labelRules: List<LabelRule> = emptyList(),
+        fallbackLocale: TemporalLocale = TemporalLocale.DE_DE
     ): ExtractionResult {
         val normalizedInput = textNormalizer.normalize(input)
 
@@ -56,7 +57,7 @@ class KalPlanExtractionPipeline(
             dateText = dateText,
             timeText = timeText,
             durationText = durationField?.value ?: normalizedInput.combined,
-            locale = profile?.locale ?: TemporalLocale.DE_DE,
+            locale = profile?.locale ?: fallbackLocale,
             reference = ZonedDateTime.ofInstant(normalizedInput.receivedAt, normalizedInput.zoneId)
         )
         issues += temporal.issues
