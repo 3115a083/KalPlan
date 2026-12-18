@@ -1,4 +1,6 @@
-# KalPlan 0.7.1-dev
+# KalPlan 0.7.2-dev
+
+Based on the October 22 Dispatcher branch. The overflow menu opens a local text or EML test request (up to 2 MiB) using the existing extraction pipeline. Local imports are stored as samples. Attachments are excluded. Debug mode also offers a sample shortcut in this menu. This build uses the 0.7 data store and does not migrate the separate 0.3 beta database.
 
 The profile workbench supports freely named fields, selectable source regions, recognition refinement, explicit expected-value examples and a shared extraction preview. Missing appointment data can be suggested by a bounded local heuristic fallback. Version 0.7.1 corrects spurious date/duration warnings for valid time ranges. See [the correction review](docs/REVIEW_0.7.1.md) and [the profile review](docs/REVIEW_0.7.0.md) for scope and verification limits.
 

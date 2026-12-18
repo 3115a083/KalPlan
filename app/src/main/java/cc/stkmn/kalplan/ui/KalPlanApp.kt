@@ -80,6 +80,24 @@ fun KalPlanApp(deepLink: Pair<String?, String?> = null to null) {
             finally { busy = false }
         }
     }
+    var localEditor by remember { mutableStateOf(false) }
+    var localText by remember { mutableStateOf("") }
+    fun importLocal(uri: Uri?, text: String) {
+        run {
+            val item = readLocalRequest(context, uri, text, repository.data.value)
+            repository.update { it.copy(requests = listOf(item) + it.requests) }
+            localEditor = false
+            localText = ""
+            section = "REQUESTS"
+            search = ""
+            showHistory = false
+            replyAction = null
+            selected = item.id
+        }
+    }
+    val localFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && ready && !busy) importLocal(uri, "")
+    }
     LaunchedEffect(Unit) {
         try { repository.load(); ready = true; SyncScheduler.configure(context, repository.data.value.settings.syncMinutes); RequestSurfaces.updateWidgets(context) }
         catch (_: Exception) { error = "Lokaler Datenspeicher konnte nicht geöffnet werden. Vorhandene Daten bleiben erhalten. / Cannot open local storage. Existing data is preserved." }
@@ -118,6 +136,15 @@ fun KalPlanApp(deepLink: Pair<String?, String?> = null to null) {
                         IconButton(enabled = ready && !busy && !refreshPending, onClick = { refresh(); Toast.makeText(context, "Sync angefordert / Sync requested", Toast.LENGTH_SHORT).show() }) { Icon(Icons.Outlined.Sync, tr("Synchronisieren", "Sync")) }
                         IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, tr("Menü", "Menu")) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(enabled = ready && !busy, text = { Text(tr("Mailtext einfügen", "Paste email text")) },
+                                leadingIcon = { Icon(Icons.Outlined.ContentPaste, null) }, onClick = { menu = false; localEditor = true })
+                            DropdownMenuItem(enabled = ready && !busy, text = { Text(tr("EML lokal öffnen", "Open local EML")) },
+                                leadingIcon = { Icon(Icons.Outlined.AttachFile, null) }, onClick = {
+                                    menu = false
+                                    localFile.launch(arrayOf("message/rfc822", "application/octet-stream"))
+                                })
+                            if (state.settings.debug) DropdownMenuItem(enabled = ready && !busy, text = { Text(tr("Testfälle laden", "Load samples")) },
+                                onClick = { menu = false; section = "REQUESTS"; search = ""; showHistory = false; run { generateDebugCases(context, repository) } })
                             DropdownMenuItem(text = { Text(if (showHistory) tr("Offene Anfragen", "Pending requests") else tr("Verlauf anzeigen", "Show history")) }, onClick = { showHistory = !showHistory; section = "REQUESTS"; menu = false })
                         }
                     }
@@ -172,6 +199,17 @@ fun KalPlanApp(deepLink: Pair<String?, String?> = null to null) {
                 }
             }
         }
+        if (localEditor) AlertDialog(
+            onDismissRequest = { if (!busy) localEditor = false },
+            title = { Text(tr("Mailtext einfügen", "Paste email text")) },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(tr("Lokale Testanfrage ohne Versand und Kalendereintrag.", "Local test request without delivery or calendar writes."))
+                OutlinedTextField(localText, { if (it.length <= 32000) localText = it }, enabled = !busy,
+                    label = { Text(tr("Mailtext", "Email text")) }, minLines = 4, maxLines = 8)
+            } },
+            confirmButton = { Button(enabled = !busy && localText.isNotBlank(), onClick = { importLocal(null, localText) }) { Text(tr("Auswerten", "Analyse")) } },
+            dismissButton = { TextButton(enabled = !busy, onClick = { localText = ""; localEditor = false }) { Text(tr("Abbrechen", "Cancel")) } }
+        )
         error?.let { message -> AlertDialog(onDismissRequest = { error = null }, title = { Text(tr("Aktion prüfen", "Check action")) }, text = { Text(message) }, confirmButton = { TextButton(onClick = { error = null }) { Text("OK") } }) }
     }
     }

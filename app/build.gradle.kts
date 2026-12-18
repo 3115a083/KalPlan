@@ -17,8 +17,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         targetSdk = 37
         manifestPlaceholders["appAuthRedirectScheme"] = "cc.stkmn.kalplan"
-        versionCode = 10
-        versionName = "0.7.1-dev"
+        versionCode = 11
+        versionName = "0.7.2-dev"
     }
 
     buildTypes {
