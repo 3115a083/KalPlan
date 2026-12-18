@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import cc.stkmn.kalplan.domain.model.*
 import cc.stkmn.kalplan.extraction.*
+import cc.stkmn.kalplan.ui.theme.ThemeChoice
 import java.time.*
 import java.time.format.DateTimeFormatter
 
@@ -84,6 +85,9 @@ internal fun KalPlanApp(vm: Dispatcher) {
             }
         }
     ) { padding ->
+        val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+            if (it != null) vm.importFile(it)
+        }
         val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
             if (it) vm.listCalendars() else vm.failed = true
         }
@@ -99,6 +103,9 @@ internal fun KalPlanApp(vm: Dispatcher) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(stringResource(R.string.dispatch_local_test_no_sending_europe_ber),
                                     style = MaterialTheme.typography.labelLarge)
+                                if (vm.editor.body.isBlank()) OutlinedButton({
+                                    picker.launch(arrayOf("message/rfc822", "application/octet-stream"))
+                                }, enabled = !vm.busy) { Text(stringResource(R.string.dispatch_open_eml_max_2_mb)) }
                                 if (vm.editor.subject.isNotBlank()) OutlinedTextField(vm.editor.subject,
                                     { vm.editor = vm.editor.copy(subject = it.take(500)) },
                                     Modifier.fillMaxWidth(), enabled = !vm.busy, label = { Text(stringResource(R.string.dispatch_subject)) })
@@ -156,6 +163,21 @@ internal fun KalPlanApp(vm: Dispatcher) {
                     }
                     MainSection.SETTINGS -> {
                         item { MailSettings(vm) }
+                        item {
+                            var show by remember { mutableStateOf(false) }
+                            OutlinedButton({ show = true }) { Text(stringResource(R.string.dispatch_colour_scheme)) }
+                            DropdownMenu(expanded = show, onDismissRequest = { show = false }) {
+                                ThemeChoice.entries.forEach { choice ->
+                                    DropdownMenuItem(text = { Text(when (choice) {
+                                        ThemeChoice.MATERIAL_YOU -> "Material You"
+                                        ThemeChoice.KALPLAN -> "KalPlan"
+                                        ThemeChoice.NEUTRAL_BUSINESS -> "Neutral Business"
+                                        ThemeChoice.TURQUOISE -> stringResource(R.string.dispatch_turquoise)
+                                        ThemeChoice.HIGH_CONTRAST -> stringResource(R.string.dispatch_high_contrast)
+                                    }) }, onClick = { vm.choose(choice); show = false })
+                                }
+                            }
+                        }
                         items(vm.inbox) { mail ->
                             OutlinedCard(onClick = { vm.open(mail) { section = MainSection.REQUESTS } },
                                 enabled = !vm.busy && vm.editor.body.isBlank(), modifier = Modifier.fillMaxWidth()) {
@@ -188,18 +210,18 @@ private fun ReviewCard(review: Review, vm: Dispatcher, edit: () -> Unit) {
             TextButton({ expanded = !expanded }) { Text(if (expanded) stringResource(R.string.dispatch_close) else stringResource(R.string.dispatch_email_and_draft_reply)) }
             if (expanded) {
                 Text(review.source.body)
-                var draft by remember { mutableStateOf("") }
+                val draft = vm.drafts[review.source].orEmpty()
                 val yes = stringResource(R.string.dispatch_thank_you_for_your_request_i_can)
                 val no = stringResource(R.string.dispatch_unfortunately_i_am_unavailable_a)
                 Row {
-                    TextButton({ draft = yes }) { Text(stringResource(R.string.dispatch_accept)) }
-                    TextButton({ draft = no }) { Text(stringResource(R.string.dispatch_decline)) }
+                    TextButton({ vm.drafts[review.source] = yes }) { Text(stringResource(R.string.dispatch_accept)) }
+                    TextButton({ vm.drafts[review.source] = no }) { Text(stringResource(R.string.dispatch_decline)) }
                 }
-                OutlinedTextField(draft, { draft = it }, label = { Text(stringResource(R.string.dispatch_simulation_only)) })
+                OutlinedTextField(draft, { vm.drafts[review.source] = it.take(4000) }, label = { Text(stringResource(R.string.dispatch_simulation_only)) })
             }
             Row {
                 TextButton(edit, enabled = !vm.busy && vm.editor.body.isBlank()) { Text(stringResource(R.string.dispatch_edit)) }
-                TextButton({ vm.reviews = vm.reviews - review }, enabled = !vm.busy && vm.editing !== review) {
+                TextButton({ vm.drafts.remove(review.source); vm.reviews = vm.reviews - review }, enabled = !vm.busy && vm.editing !== review) {
                     Text(stringResource(R.string.dispatch_remove_locally))
                 }
             }

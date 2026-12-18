@@ -6,7 +6,19 @@ It is designed to extract requests from IMAP mail, compare them with selected An
 
 ## Status
 
-**Early build scaffold. Do not use with production mailboxes yet.**
+**0.2 test build. Use synthetic mail and test accounts only.**
+
+In Requests, tap Example then Analyse, paste text, or open an EML (2 MiB maximum).
+Reviews use Europe/Berlin and day-first numeric dates. Check Unclear for ambiguous results.
+Review the original text, correct it and analyse again. Quoted replies can be excluded.
+Settings supports one manual IMAP session (implicit TLS, port 993, app password).
+The last 20 envelopes load first. Selecting an envelope fetches its contents read-only.
+Disconnect after use. Passwords, reviews (up to 50) and drafts are session-only.
+Only the appearance preference persists. Calendar access is optional and read-only.
+Select visible calendars and check an individual slot for overlaps. An unknown duration
+uses 60 minutes for this check. Results are snapshots, with no travel guarantee.
+No background sync, AI, SMTP, calendar writes, notifications or widget in this build.
+Drafts simulate replies. Do not rely on these results for booking decisions.
 
 The repository currently contains:
 - Android 8+ project base.
@@ -21,7 +33,7 @@ The repository currently contains:
 - Angus Mail session configuration with strict TLS/XOAUTH2 modes.
 - CI and dependency update configuration.
 
-No productive SMTP send, IMAP sync or calendar write path exists yet.
+Manual IMAP reads only. Sending and calendar writes are disabled.
 
 ## Core safety model
 

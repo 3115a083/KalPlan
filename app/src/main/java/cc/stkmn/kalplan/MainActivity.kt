@@ -12,7 +12,7 @@ class MainActivity : ComponentActivity() {
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         val dispatcher = androidx.lifecycle.ViewModelProvider(this)[cc.stkmn.kalplan.ui.Dispatcher::class.java]
         setContent {
-            KalPlanTheme {
+            KalPlanTheme(choice = dispatcher.theme) {
                 KalPlanApp(dispatcher)
             }
         }

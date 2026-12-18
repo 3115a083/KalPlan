@@ -1,6 +1,7 @@
 <resources>
     <string name="dispatch_action_failed_check_input_permis">Action failed. Check input, permissions or connection.</string>
     <string name="dispatch_local_test_no_sending_europe_ber">Local test · No sending · Europe/Berlin</string>
+    <string name="dispatch_open_eml_max_2_mb">Open EML · max. 2 MB</string>
     <string name="dispatch_subject">Subject</string>
     <string name="dispatch_paste_or_correct_email_text">Paste or correct email text</string>
     <string name="dispatch_analyse">Analyse</string>
@@ -12,6 +13,9 @@
     <string name="dispatch_select_calendars_for_availabilit">Select calendars for availability checks. Event details stay private.</string>
     <string name="dispatch_load_calendars">Load calendars</string>
     <string name="dispatch_request_timeline">Request timeline</string>
+    <string name="dispatch_colour_scheme">Colour scheme</string>
+    <string name="dispatch_turquoise">Turquoise</string>
+    <string name="dispatch_high_contrast">High contrast</string>
     <string name="dispatch_review_required">Review required</string>
     <string name="dispatch_quoted_replies_excluded">Quoted replies excluded</string>
     <string name="dispatch_check_day_and_month">Check day and month</string>

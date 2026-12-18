@@ -1,6 +1,7 @@
 <resources>
     <string name="dispatch_action_failed_check_input_permis">Aktion fehlgeschlagen. Eingabe, Zugriff oder Verbindung prüfen.</string>
     <string name="dispatch_local_test_no_sending_europe_ber">Lokaler Test · Kein Versand · Europe/Berlin</string>
+    <string name="dispatch_open_eml_max_2_mb">EML öffnen · max. 2 MB</string>
     <string name="dispatch_subject">Betreff</string>
     <string name="dispatch_paste_or_correct_email_text">Mailtext einfügen oder korrigieren</string>
     <string name="dispatch_analyse">Auswerten</string>
@@ -12,6 +13,9 @@
     <string name="dispatch_select_calendars_for_availabilit">Wähle die Kalender für die Belegungsprüfung. Termindetails bleiben verborgen.</string>
     <string name="dispatch_load_calendars">Kalender laden</string>
     <string name="dispatch_request_timeline">Zeitachse der Anfragen</string>
+    <string name="dispatch_colour_scheme">Farbschema</string>
+    <string name="dispatch_turquoise">Türkis</string>
+    <string name="dispatch_high_contrast">Hoher Kontrast</string>
     <string name="dispatch_review_required">Manuell prüfen</string>
     <string name="dispatch_quoted_replies_excluded">Zitierter Verlauf ausgeblendet</string>
     <string name="dispatch_check_day_and_month">Tag und Monat prüfen</string>

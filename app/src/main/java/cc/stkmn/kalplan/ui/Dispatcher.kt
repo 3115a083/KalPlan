@@ -1,6 +1,11 @@
 package cc.stkmn.kalplan.ui
 
 import android.app.Application
+import android.net.Uri
+import cc.stkmn.kalplan.ui.theme.ThemeChoice
+import jakarta.mail.Session
+import jakarta.mail.internet.MimeMessage
+import java.util.Properties
 import android.text.Html
 import androidx.compose.runtime.*
 import androidx.lifecycle.AndroidViewModel
@@ -20,6 +25,15 @@ internal data class Review(val source: ExtractionInput, val result: ExtractionRe
 }
 
 internal class Dispatcher(app: Application) : AndroidViewModel(app) {
+    private val preferences = app.getSharedPreferences("appearance", 0)
+    var theme by mutableStateOf(ThemeChoice.entries.firstOrNull {
+        it.name == preferences.getString("theme", null)
+    } ?: ThemeChoice.MATERIAL_YOU)
+    fun choose(choice: ThemeChoice) {
+        theme = choice
+        preferences.edit().putString("theme", choice.name).apply()
+    }
+    val drafts = mutableStateMapOf<ExtractionInput, String>()
     private val reader = AndroidCalendarReader(app)
     private val parser = ReviewParser()
     var reviews by mutableStateOf(listOf<Review>())
@@ -57,6 +71,10 @@ internal class Dispatcher(app: Application) : AndroidViewModel(app) {
             Review(input, parser.extract(input))
         }
         reviews = (listOf(review) + reviews.filter { it !== editing && it.source != input }).take(50)
+        editing?.let { previous ->
+            drafts.remove(previous.source)?.let { drafts[input] = it }
+        }
+        drafts.keys.retainAll(reviews.map { it.source }.toSet())
         editing = null
         editor = ExtractionInput("", "", "", Instant.now())
         checked = null
@@ -104,9 +122,38 @@ internal class Dispatcher(app: Application) : AndroidViewModel(app) {
         if (inbox.isNotEmpty()) connection = mail to ref
     }
 
+    fun importFile(uri: Uri) = execute {
+        require(uri.scheme == "content")
+        val message = withContext(Dispatchers.IO) {
+            val bytes = requireNotNull(getApplication<Application>().contentResolver.openInputStream(uri)).use {
+                val buffer = ByteArray(2_097_153)
+                var size = 0
+                while (size < buffer.size) {
+                    val count = it.read(buffer, size, buffer.size - size)
+                    if (count <= 0) break
+                    size += count
+                }
+                require(size in 1 until buffer.size)
+                buffer.inputStream(0, size)
+            }
+            val mime = MimeMessage(Session.getInstance(Properties()), bytes)
+            val parts = MimeTextExtractor().extract(mime)
+            val envelope = MailEnvelope("file", null, mime.from?.firstOrNull()?.toString().orEmpty(),
+                mime.subject.orEmpty(), mime.sentDate?.toInstant() ?: Instant.now())
+            MailMessageSnapshot(envelope, parts.plainText, parts.htmlText, parts.attachments)
+        }
+        loadEditor(message)
+    }
+
     fun open(item: MailEnvelope, done: () -> Unit) = execute {
         val (mail, ref) = requireNotNull(connection)
         val message = mail.loadMessage(ref, item.stableId)
+        loadEditor(message)
+        done()
+    }
+
+    private suspend fun loadEditor(message: MailMessageSnapshot) {
+        val item = message.envelope
         val body = withContext(Dispatchers.Default) {
             message.plainText ?: Html.fromHtml(message.htmlText.orEmpty()
                 .replace(Regex("(?i)</t[dh]>"), " ")
@@ -116,6 +163,5 @@ internal class Dispatcher(app: Application) : AndroidViewModel(app) {
         require(body.isNotBlank() && input.combined.length in 1..32000)
         editing = null
         editor = input
-        done()
     }
 }
