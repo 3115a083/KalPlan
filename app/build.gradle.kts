@@ -12,8 +12,9 @@ android {
         applicationId = "cc.stkmn.kalplan"
         minSdk = 26
         targetSdk = 37
-        versionCode = 2
-        versionName = "0.2.0-test"
+        versionCode = 3
+        manifestPlaceholders["appAuthRedirectScheme"] = "cc.stkmn.kalplan"
+        versionName = "0.3.0-beta"
     }
 
     buildTypes {
@@ -52,6 +53,7 @@ android {
 }
 
 dependencies {
+    implementation("net.openid:appauth:0.11.1")
     val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
     implementation(composeBom)
     androidTestImplementation(composeBom)
